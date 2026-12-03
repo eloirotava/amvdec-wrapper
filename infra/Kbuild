@@ -1,0 +1,36 @@
+# amlmediaw: infraestrutura de midia da Amlogic (common_drivers do CoreELEC
+# 6.12, intocada) que o media_modules usa: codec_mm (+configs), canvas, vfm,
+# frame_sync e o acesso a registradores (arch/registers). No kernel da
+# Amlogic isso entra no modulo grande do media_main.c; aqui so estes pedacos,
+# iniciados por compat/infra_main.c na mesma ordem.
+obj-m := amlmediaw.o
+amlmediaw-y := \
+	common/codec_mm/codec_mm.o common/codec_mm/codec_mm_scatter.o \
+	common/codec_mm/codec_mm_keeper.o common/codec_mm/dmabuf_manage.o \
+	common/codec_mm/codec_mm_track.o common/codec_mm/codec_mm_track_kps.o \
+	common/codec_mm/codec_mm_state.o common/codec_mm/codec_mm_sys.o \
+	common/codec_mm/codec_mm_prealloc.o compat/compact_stub.o \
+	common/codec_mm/codec_mm_mem_info.o \
+	common/codec_mm/configs/configs.o common/codec_mm/configs/configs_module.o \
+	common/codec_mm/configs/configs_test.o \
+	common/canvas/canvas.o common/canvas/canvas_mgr.o \
+	common/vfm/vfm.o common/vfm/vframe_provider.o common/vfm/vframe_receiver.o \
+	common/vfm/vftrace.o \
+	frame_sync/ptsserv.o frame_sync/timestamp.o frame_sync/tsync.o \
+	frame_sync/tsync_pcr.o \
+	common/arch/registers/register_map.o common/arch/registers/register_ops.o \
+	common/arch/registers/register_ops_m8.o \
+	compat/infra_main.o compat/cpu_info.o compat/cma_compat.o compat/media_stubs.o compat/video_stub.o
+
+AMLW_CFG := -DCONFIG_AMLOGIC_MEDIA_CODEC_MM=1 -DCONFIG_AMLOGIC_MEDIA_CANVAS=1 \
+	    -DCONFIG_AMLOGIC_MEDIA_VFM=1 -DCONFIG_AMLOGIC_MEDIA_FRAME_SYNC=1 \
+	    -DCONFIG_AMLOGIC_MEDIA_COMMON=1 -DMODULE_AMLMEDIAW=1 \
+	    -DCONFIG_AMLOGIC_KERNEL_VERSION=16612 -DCONFIG_AMLOGIC_MEDIA_MULTI_DEC=1 -DCONFIG_AMLOGIC_CPU_INFO=1
+
+ccflags-y += -I$(src) -I$(src)/compat/include -I$(src)/include \
+	     -I$(srctree)/mm $(AMLW_CFG) -include $(src)/compat/compat.h \
+	     -DMODIFY_TIMESTAMP_INC_WITH_PLL -DCALC_CACHED_TIME -Wno-error
+
+# canvas.c: mapeia o registrador do canvas sem reservar (o meson-canvas do
+# mainline ja reservou a mesma regiao); ver compat/cma_compat.c.
+CFLAGS_common/canvas/canvas.o := -Ddevm_ioremap_resource=amlw_ioremap_sem_reserva

@@ -1,0 +1,5 @@
+Fontes da Amlogic mantidas pelo CoreELEC (GPL-2.0; firmware = blob do fabricante):
+common_drivers: https://github.com/CoreELEC/common_drivers branch 6.12.69_202606 commit 83bb67704795ac9aaf4f77bb201dcbedac93b62b
+  (so drivers/media/common/{canvas,codec_mm,vfm}, drivers/media/frame_sync, include/linux/amlogic)
+media_modules:  https://github.com/CoreELEC/media_modules-aml branch 6.12.69_202606 commit 59a6526d4de7b005759dad4fa181456b4916cd82
+Copiado intocado; adaptacoes ficam em ../compat e ../patches.

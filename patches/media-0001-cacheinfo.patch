@@ -1,0 +1,13 @@
+Kernel atual: linux/cacheinfo.h ja define struct cacheinfo; a tag local
+vira mediasync_cacheinfo_s (o codigo usa so o typedef mediasync_cacheinfo).
+--- a/media_sync/av_sync/media_sync_core.h	2026-11-30 13:35:06.450313676 -0300
++++ b/media_sync/av_sync/media_sync_core.h	2026-11-30 13:35:06.460313676 -0300
+@@ -247,7 +247,7 @@
+ 	int cacheDuration;
+ } mediasync_videoinfo;
+ 
+-typedef struct cacheinfo{
++typedef struct mediasync_cacheinfo_s {
+ 	int cacheSize;
+ 	int cacheDuration;
+ }mediasync_cacheinfo;

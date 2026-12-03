@@ -1,0 +1,15 @@
+# media_modules da Amlogic (CoreELEC 6.12, intocado): so o caminho V4L2 do
+# decodificador da GXL. Cada diretorio usa o Makefile original do fabricante.
+#   common/                     firmware.ko (microcodigo), media_clock.ko
+#   frame_provider/decoder/utils  decoder_common.ko (nucleo do vdec)
+#   frame_provider/decoder_v4l/   amvdec_{mh264,h265,vp9}_v4l.ko
+#   stream_input/               stream_input.ko (amstream)
+#   amvdec_ports/               amvdec_ports.ko (interface V4L2 m2m)
+obj-y += common/
+obj-y += frame_provider/decoder/utils/
+obj-y += frame_provider/decoder_v4l/h264_multi/
+obj-y += frame_provider/decoder_v4l/h265/
+obj-y += frame_provider/decoder_v4l/vp9/
+obj-y += stream_input/
+obj-y += media_sync/pts_server/
+obj-y += amvdec_ports/

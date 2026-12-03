@@ -1,0 +1,36 @@
+Kernel atual: __dma_fence_is_later recebe o fence primeiro; a dma_fence_ops
+nao tem mais fence_value_str/timeline_value_str. tee_check_in_mem: mesma
+assinatura do linux/amlogic/tee.h (phys_addr_t, size_t).
+--- a/frame_provider/decoder/utils/vdec_sync.c	2026-11-30 13:35:06.490313676 -0300
++++ b/frame_provider/decoder/utils/vdec_sync.c	2026-11-30 13:35:06.550313676 -0300
+@@ -131,7 +131,7 @@
+ 	struct sync_timeline *parent = fence_parent(fence);
+ 	struct sync_pt *pt = get_sync_pt(fence);
+ 
+-	if (__dma_fence_is_later(fence->seqno, parent->value, fence->ops))
++	if (__dma_fence_is_later(fence, fence->seqno, parent->value))
+ 		return false;
+ 
+ 	if (pt->timestamp > parent->timestamp)
+@@ -183,8 +183,8 @@
+ 	.signaled		= timeline_fence_signaled,
+ 	.wait			= dma_fence_default_wait,
+ 	.release		= timeline_fence_release,
+-	.fence_value_str	= timeline_fence_value_str,
+-	.timeline_value_str	= timeline_fence_timeline_value_str,
++	// .fence_value_str (removido do kernel)
++	// .timeline_value_str (removido do kernel)
+ };
+ 
+ /**
+--- a/frame_provider/decoder/utils/firmware.h	2026-11-30 13:35:06.530313676 -0300
++++ b/frame_provider/decoder/utils/firmware.h	2026-11-30 13:35:06.560313676 -0300
+@@ -52,7 +52,7 @@
+ 	return -1;
+ }
+ 
+-int __weak tee_check_in_mem(u32 pa, u32 size)
++int __weak tee_check_in_mem(phys_addr_t pa, size_t size)
+ {
+ 	return -1;
+ }

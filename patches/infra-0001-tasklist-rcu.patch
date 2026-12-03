@@ -1,0 +1,41 @@
+Kernel atual: tasklist_lock nao e exportado para modulos; os dois laços
+for_each_process do rastreador de buffers (debug) passam a rodar sob
+rcu_read_lock, que e a forma suportada de percorrer os processos.
+--- a/common/codec_mm/codec_mm_track.c	2026-11-30 13:22:39.720204283 -0300
++++ b/common/codec_mm/codec_mm_track.c	2026-11-30 13:22:39.730204283 -0300
+@@ -392,7 +392,7 @@
+ 	struct task_struct *tsk = NULL;
+ 	bool have_leaf = false;
+ 
+-	read_lock(&tasklist_lock);
++	rcu_read_lock();
+ 
+ 	/*
+ 	 * There is no "switch case value 8".
+@@ -409,7 +409,7 @@
+ 	if (have_leaf)
+ 		cs_printf(m, "|   |__ leaf end\n");
+ 
+-	read_unlock(&tasklist_lock);
++	rcu_read_unlock();
+ }
+ 
+ static bool is_need_track(const struct dma_buf *d)
+@@ -1002,7 +1002,7 @@
+ {
+ 	struct task_struct *tsk = NULL;
+ 
+-	read_lock(&tasklist_lock);
++	rcu_read_lock();
+ 
+ 	/*
+ 	 * There is no "switch case value 8".
+@@ -1014,7 +1014,7 @@
+ 		find_dma_buf_in_tsk(tsk, m, dma_buf_list);
+ 	}
+ 
+-	read_unlock(&tasklist_lock);
++	rcu_read_unlock();
+ }
+ 
+ int dmabuf_track_cs_show(struct seq_file *m, struct codec_state_node *cs)

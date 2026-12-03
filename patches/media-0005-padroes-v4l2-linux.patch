@@ -1,0 +1,93 @@
+--- a/amvdec_ports/aml_vcodec_dec_drv.c
++++ b/amvdec_ports/aml_vcodec_dec_drv.c
+@@ -869,7 +869,7 @@
+ EXPORT_SYMBOL(aml_set_vdec_type);
+ MEDIA_PARAM(aml_set_vdec_type, int, 0644);
+ 
+-int vp9_need_prefix;
++int vp9_need_prefix = 1;
+ EXPORT_SYMBOL(vp9_need_prefix);
+ MEDIA_PARAM(vp9_need_prefix, int, 0644);
+ 
+@@ -877,7 +877,7 @@
+ EXPORT_SYMBOL(av1_need_prefix);
+ MEDIA_PARAM(av1_need_prefix, int, 0644);
+ 
+-bool multiplanar;
++bool multiplanar = true;
+ EXPORT_SYMBOL(multiplanar);
+ MEDIA_PARAM(multiplanar, bool, 0644);
+ 
+@@ -963,7 +963,7 @@
+ EXPORT_SYMBOL(dump_avbcd_frame);
+ MEDIA_PARAM(dump_avbcd_frame, int, 0644);
+ 
+-int ge2d_copy = 1;
++int ge2d_copy = 0;
+ EXPORT_SYMBOL(ge2d_copy);
+ MEDIA_PARAM(ge2d_copy, int, 0644);
+ 
+--- a/frame_provider/decoder_v4l/h264_multi/vmh264.c
++++ b/frame_provider/decoder_v4l/h264_multi/vmh264.c
+@@ -366,7 +366,7 @@
+ static unsigned int disable_multi_slice_irq = 0;
+ #endif
+ 
+-static unsigned int force_max_level_idc_52 = 0;
++static unsigned int force_max_level_idc_52 = 1;
+ 
+ #define MH264_USERDATA_ENABLE
+ 
+--- a/amvdec_ports/aml_vcodec_dec.c
++++ b/amvdec_ports/aml_vcodec_dec.c
+@@ -89,8 +89,8 @@
+ MODULE_IMPORT_NS(DMA_BUF);
+ 
+ #define OUT_FMT_IDX		(0) //default h264
+-#define CAP_FMT_IDX		(16) //capture nv21m
+-#define CAP_FMT_I420_IDX	(20) //use for mjpeg
++#define CAP_FMT_IDX		(multiplanar ? 17 : 16) //capture nv21m / nv21
++#define CAP_FMT_I420_IDX	(multiplanar ? 21 : 20) //use for mjpeg
+ 
+ #define AML_VDEC_MIN_W	64U
+ #define AML_VDEC_MIN_H	64U
+@@ -524,6 +524,9 @@
+ 
+ 	for (k = 0; k < NUM_FORMATS; k++) {
+ 		fmt = &aml_video_formats[k];
++		if (!V4L2_TYPE_IS_OUTPUT(f->type) && V4L2_TYPE_IS_MULTIPLANAR(f->type) &&
++		    fmt->num_planes == 1 && fmt->fourcc != V4L2_PIX_FMT_RGBA32)
++			continue;
+ 		if (fmt->fourcc == f->fmt.pix_mp.pixelformat)
+ 			return fmt;
+ 	}
+@@ -4405,6 +4408,9 @@
+ 			continue;
+ 		if (!output_queue && (fmt->type != AML_FMT_FRAME))
+ 			continue;
++		if (!output_queue && fmt->fourcc != V4L2_PIX_FMT_RGBA32 &&
++		    fmt->num_planes != (multiplanar ? 2 : 1))
++			continue;
+ 		if (support_mjpeg && !support_format_I420 &&
+ 			((fmt->fourcc == V4L2_PIX_FMT_YUV420) ||
+ 			(fmt->fourcc == V4L2_PIX_FMT_YUV420M)))
+@@ -6802,6 +6808,9 @@
+ 	struct aml_vcodec_ctx *ctx = fh_to_ctx(file ? file_to_v4l2_fh(file) : fh);
+ 	struct vb2_queue *dst_vq;
+ 
++	if (file)
++		return -ENOTTY;
++
+ 	dst_vq = v4l2_m2m_get_vq(ctx->m2m_ctx, V4L2_BUF_TYPE_VIDEO_CAPTURE);
+ 	if (!dst_vq) {
+ 		v4l_dbg(ctx, V4L_DEBUG_CODEC_ERROR,
+@@ -6862,6 +6871,9 @@
+ 	if ((height_aspect_ratio != 0) && (width_aspect_ratio != 0)) {
+ 		aspect->numerator = height_aspect_ratio;
+ 		aspect->denominator = width_aspect_ratio;
++	} else {
++		aspect->numerator = 1;
++		aspect->denominator = 1;
+ 	}
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s: numerator is %d, denominator is %d\n",

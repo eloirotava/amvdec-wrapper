@@ -1,0 +1,112 @@
+/*
+ * Overlay: entrega o decodificador de video da GXL (S905W) aos drivers da
+ * Amlogic (amvdec-wrapper) no lugar do meson_vdec do mainline. Nos e
+ * propriedades do mesongxl.dtsi/gxl_p212_1g.dts do kernel 4.9 da Amlogic
+ * (CoreELEC), com os nomes que o common_drivers/media_modules 6.12 procuram.
+ *
+ * - desliga o video-codec@c8820000 do mainline (rotulo vdec);
+ * - codec_io: bases dos barramentos, na ordem do enum CODECIO_*:
+ *   CBUS, DOSBUS, HIUBUS, AOBUS, VCBUS, DMCBUS;
+ * - codec_mm: sem memory-region proprio, usa o CMA padrao do sistema;
+ * - canvas: o registrador DC_CAV_LUT_DATAL (DMC+0x48), o mesmo do canvas
+ *   do mainline (ver compat: mapeado sem reservar);
+ * - mesonstream (stream_input): clocks com os IDs do clkc do mainline
+ *   (dt-bindings/clock/gxbb-clkc.h);
+ * - vdec: IRQs na ordem do enum vdec_irq_num (vsync, demux, parser,
+ *   mailbox 0/1/2); so as mailbox sao pedidas no decode.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target = <&vdec>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	/*
+	 * CMA proprio do codec_mm: ele ignora de proposito o CMA padrao
+	 * (codec_mm.c: "ignore default cma pool") e so usa o memory-region dele,
+	 * como no gxl_p212_1g.dts da Amlogic (linux,codec_mm_cma). Reusable: sem
+	 * video, o kernel empresta as paginas para alocacoes moveis.
+	 */
+	fragment@2 {
+		target-path = "/reserved-memory";
+		__overlay__ {
+			codec_mm_cma: linux,codec_mm_cma {
+				compatible = "shared-dma-pool";
+				reusable;
+				size = <0x0 0x0c000000>;	/* 192 MB */
+				alignment = <0x0 0x400000>;
+				linux,contiguous-region;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <2>;
+
+			codec_io {
+				compatible = "amlogic, meson-gxl, codec-io";
+				reg = <0x0 0xc1100000 0x0 0x100000>,	/* CBUS */
+				      <0x0 0xc8820000 0x0 0x10000>,	/* DOSBUS */
+				      <0x0 0xc883c000 0x0 0x2000>,	/* HIUBUS */
+				      <0x0 0xc8100000 0x0 0x100000>,	/* AOBUS */
+				      <0x0 0xd0100000 0x0 0x40000>,	/* VCBUS */
+				      <0x0 0xc8838000 0x0 0x400>;	/* DMCBUS */
+				status = "okay";
+			};
+
+			cpu_ver_name {
+				compatible = "amlogic, cpu-major-id-gxl";
+			};
+
+			codec_mm {
+				compatible = "amlogic, codec, mm";
+				memory-region = <&codec_mm_cma>;
+				dev_name = "codec_mm";
+				status = "okay";
+			};
+
+			amlogic_canvas {
+				compatible = "amlogic, meson, canvas";
+				dev_name = "amlogic-canvas";
+				reg = <0x0 0xc8838048 0x0 0x14>;
+				status = "okay";
+			};
+
+			mesonstream {
+				compatible = "amlogic, codec, streambuf";
+				dev_name = "mesonstream";
+				clocks = <&clkc 54>,	/* CLKID_DOS_PARSER */
+					 <&clkc 37>,	/* CLKID_DEMUX */
+					 <&clkc 17>,	/* CLKID_DOS */
+					 <&clkc 12>,	/* CLKID_CLK81 */
+					 <&clkc 153>,	/* CLKID_VDEC_1 */
+					 <&clkc 156>;	/* CLKID_VDEC_HEVC */
+				clock-names = "parser_top", "demux", "vdec", "clk_81",
+					      "clk_vdec_mux", "clk_hevc_mux";
+				status = "okay";
+			};
+
+			amlogic_vdec {
+				compatible = "amlogic, vdec";
+				dev_name = "vdec.0";
+				interrupts = <0 3 1>, <0 23 1>, <0 32 1>,
+					     <0 43 1>, <0 44 1>, <0 45 1>;
+				interrupt-names = "vsync", "demux", "parser",
+						  "mailbox_0", "mailbox_1", "mailbox_2";
+				status = "okay";
+			};
+
+			vcodec_dec {
+				compatible = "amlogic, vcodec-dec";
+				dev_name = "aml-vcodec-dec";
+				status = "okay";
+			};
+		};
+	};
+};

@@ -1,0 +1,14 @@
+Kernel atual: o meson-canvas do mainline (usado pela tela) registra um
+platform_driver com o mesmo nome "amlogic-canvas". O driver da Amlogic
+passa a se chamar "amlogic-canvas-aml" (o casamento e pelo compatible).
+--- a/common/canvas/canvas.c	2026-11-30 15:03:42.029487995 -0300
++++ b/common/canvas/canvas.c	2026-11-30 15:03:42.039487995 -0300
+@@ -411,7 +411,7 @@
+ static struct platform_driver canvas_driver = {
+ 	.remove = canvas_remove,
+ 	.driver = {
+-			.name = "amlogic-canvas",
++			.name = "amlogic-canvas-aml",
+ 			.of_match_table = canvas_dt_match,
+ 	},
+ };

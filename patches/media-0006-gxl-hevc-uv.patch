@@ -1,0 +1,19 @@
+GXL/GXM: no double write do HEVC o bit 8 de HEVC_SAO_CTRL1 (lsb do campo
+axi_lendian_C) tem o sentido invertido em relacao aos chips novos: com
+cap_pix_fmt NV21 a saida vinha em NV12 (U/V trocados, vermelho<->azul;
+conferido contra decodificacao por software do mesmo clipe).
+--- a/frame_provider/decoder_v4l/h265/vh265.c
++++ b/frame_provider/decoder_v4l/h265/vh265.c
+@@ -6227,6 +6227,12 @@
+ 		data32 &= ~(1 << 8); /* NV21 */
+ 	else
+ 		data32 |= (1 << 8); /* NV12 */
++	/*
++	 * GXL/GXM: no double write o bit 8 (lsb de axi_lendian_C) tem o
++	 * sentido invertido; sem isto NV21 sai NV12 (U/V trocados).
++	 */
++	if (get_cpu_major_id() <= AM_MESON_CPU_MAJOR_ID_GXM)
++		data32 ^= (1 << 8);
+ 
+ 	data32 &= (~(3 << 14));
+ 	if (is_hevc_align32(hevc->mem_map_mode)) {

@@ -1,0 +1,85 @@
+Meson GXL/GXM (S905W/S905X): o VDEC_HEVC do GXL tem apenas 16 KB (0x4000 B)
+de IMEM. No video_ucode.bin 6.12 (v0.4 sub 265), gxl_hevc.bin (VIDEO_DEC_HEVC,
+sem MMU) tem codigo continuo ate 0x43c0 (17344 B): amhevc_loadmc carrega so
+0x1000 palavras (16 KB), truncando o parser de slice IDR (NAL 0x14) e fazendo
+o AMRISC acessar endereco fisico 0x0 (memoria segura BL30/BL31), o que trava
+todo o SoC por violacao de seguranca DMC em EL3.
+Ja gxl_hevc_mmu_swap.bin (VIDEO_DEC_HEVC_MMU_SWAP) respeita o layout de 12 KB
+residente + overlays de swap de 4 KB nos 16 KB de IMEM. Em <= GXM, ativa MMU
+desde o probe/init com double_write_mode=1 (referencias comprimidas + saida
+NV12/NV21 1:1 direta nos buffers V4L2 CAPTURE, sem precisar de GE2D), aloca
+frame_mmu_map_addr em hevc_local_init e carrega VIDEO_DEC_HEVC_MMU_SWAP ja
+na primeira passada de parse de cabecalhos em vh265_init.
+--- a/frame_provider/decoder_v4l/h265/vh265.c
++++ b/frame_provider/decoder_v4l/h265/vh265.c
+@@ -8593,6 +8593,18 @@
+ 			goto dma_alloc_fail;
+ 		}
+ 		hevc->lmem_ptr = hevc->lmem_addr;
++
++		if (hevc->mmu_enable && !hevc->frame_mmu_map_addr) {
++			hevc->frame_mmu_map_addr =
++				decoder_dma_alloc_coherent(&hevc->frame_mmu_map_handle,
++					get_frame_mmu_map_size(),
++					&hevc->frame_mmu_map_phy_addr, "H265_MMU_BUF");
++			if (!hevc->frame_mmu_map_addr) {
++				hevc_err(hevc, 0, "%s: failed to alloc count_buffer\n", __func__);
++				goto dma_alloc_fail;
++			}
++			memset(hevc->frame_mmu_map_addr, 0, get_frame_mmu_map_size());
++		}
+ 	}
+ 
+ 	return 0;
+@@ -12126,6 +12138,9 @@
+ 	int ret = 0;
+ 
+ 	hevc->double_write_mode = get_double_write_mode(hevc);
++	if ((hevc->double_write_mode & 0x10) &&
++	    get_cpu_major_id() <= AM_MESON_CPU_MAJOR_ID_GXM)
++		hevc->double_write_mode = 1;
+ 	if (hevc->double_write_mode & 0x10)
+ 		enable_mmu = 0;
+ 	else
+@@ -14818,9 +14833,23 @@
+ 	if (!fw)
+ 		return -ENOMEM;
+ 
+-	size = get_firmware_data(VIDEO_DEC_HEVC, fw->data);
+-	if (size)
+-		hevc->is_swap = true;	//local fw swap
++	if (hevc->mmu_enable) {
++		if (hevc->enable_ucode_swap) {
++			size = get_firmware_data(VIDEO_DEC_HEVC_MMU_SWAP, fw->data);
++			if (size < 0) {
++				size = get_firmware_data(VIDEO_DEC_HEVC_MMU, fw->data);
++				hevc->enable_ucode_swap = false;
++			} else if (size) {
++				hevc->is_swap = true;
++			}
++		} else {
++			size = get_firmware_data(VIDEO_DEC_HEVC_MMU, fw->data);
++		}
++	} else {
++		size = get_firmware_data(VIDEO_DEC_HEVC, fw->data);
++		if (size)
++			hevc->is_swap = true;	//local fw swap
++	}
+ 
+ 	if (size < 0) {
+ 		hevc_err(hevc, 0, "get firmware fail.\n");
+@@ -17803,7 +17832,13 @@
+ 	hevc->show_frame_num = 0;
+ 	hevc->wait_more_buf = false;
+ 	hevc->init_set_dw_flag = false;
+-	hevc->mmu_enable = 0;
++	if (get_cpu_major_id() <= AM_MESON_CPU_MAJOR_ID_GXM) {
++		if (hevc->double_write_mode & 0x10)
++			hevc->double_write_mode = 1;
++		hevc->mmu_enable = 1;
++	} else {
++		hevc->mmu_enable = 0;
++	}
+ 
+ 	/*
+ 	 *hevc->mc_buf_spec.buf_end = pdata->mem_end + 1;

@@ -1,0 +1,9 @@
+build/
+*.log
+ref/
+vendor/media_modules/firmware/
+vendor/media_modules/drivers/stream_input/parser/dvb_ci/cimax/usb/firmware/*.bin
+*.o
+*.ko
+*.dtb
+*.dtbo

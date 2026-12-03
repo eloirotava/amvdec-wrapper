@@ -1,0 +1,204 @@
+Kernel 6.18: o nucleo V4L2 chama os ioctls com o argumento priv/fh = NULL;
+o v4l2_fh vem de file_to_v4l2_fh(file). Os handlers do amvdec_ports faziam
+fh_to_ctx(priv) ou fh_to_ctx(fh): ponteiro quase nulo e oops (com o
+dev_mutex do V4L2 preso). Troca so dentro de funcoes que recebem o file.
+--- a/amvdec_ports/aml_vcodec_dec.c	2026-11-30 15:59:19.489811863 -0300
++++ b/amvdec_ports/aml_vcodec_dec.c	2026-11-30 15:59:19.499811863 -0300
+@@ -2159,7 +2159,7 @@
+ static int vidioc_try_decoder_cmd(struct file *file, void *priv,
+ 				struct v4l2_decoder_cmd *cmd)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+ 		"%s, cmd: %u\n", __func__, cmd->cmd);
+@@ -2193,7 +2193,7 @@
+ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 				struct v4l2_decoder_cmd *cmd)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct vb2_queue *src_vq, *dst_vq;
+ 	int ret;
+ 
+@@ -2743,7 +2743,7 @@
+ 	enum v4l2_buf_type i)
+ {
+ 	struct v4l2_fh *fh = file->private_data;
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct vb2_queue *q;
+ 	ulong flags;
+ 
+@@ -2863,7 +2863,7 @@
+ 	enum v4l2_buf_type i)
+ {
+ 	struct v4l2_fh *fh = file->private_data;
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct vb2_queue *q;
+ 	ulong flags;
+ 
+@@ -2899,7 +2899,7 @@
+ static int vidioc_decoder_reqbufs(struct file *file, void *priv,
+ 	struct v4l2_requestbuffers *rb)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct v4l2_fh *fh = file->private_data;
+ 	struct vb2_queue *q;
+ 
+@@ -3008,7 +3008,7 @@
+ static int vidioc_vdec_querybuf(struct file *file, void *priv,
+ 	struct v4l2_buffer *buf)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+ 		"%s, type: %d\n", __func__, buf->type);
+@@ -3019,7 +3019,7 @@
+ static int vidioc_vdec_expbuf(struct file *file, void *priv,
+ 	struct v4l2_exportbuffer *eb)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+ 		"%s, type: %d\n", __func__, eb->type);
+@@ -3387,7 +3387,7 @@
+ static int vidioc_vdec_qbuf(struct file *file, void *priv,
+ 	struct v4l2_buffer *buf)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	int ret;
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+@@ -3430,7 +3430,7 @@
+ static int vidioc_vdec_dqbuf(struct file *file, void *priv,
+ 	struct v4l2_buffer *buf)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	int ret;
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+@@ -3473,7 +3473,7 @@
+ static int vidioc_vdec_querycap(struct file *file, void *priv,
+ 	struct v4l2_capability *cap)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct video_device *vfd_dec = video_devdata(file);
+ 
+ 	strscpy(cap->driver, AML_VCODEC_DEC_NAME, sizeof(cap->driver));
+@@ -3619,7 +3619,7 @@
+ 	struct v4l2_pix_format *pix = &f->fmt.pix;
+ 	struct aml_q_data *q_data = NULL;
+ 	struct aml_video_fmt *fmt = NULL;
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct vb2_queue *dst_vq;
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+@@ -3681,7 +3681,7 @@
+ static int vidioc_vdec_g_selection(struct file *file, void *priv,
+ 	struct v4l2_selection *s)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct aml_q_data *q_data;
+ 	int ratio = 1;
+ 	u32 dw_mode = DM_YUV_ONLY;
+@@ -3764,7 +3764,7 @@
+ static int vidioc_vdec_s_selection(struct file *file, void *priv,
+ 	struct v4l2_selection *s)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	int ratio = 1;
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s, type: %d\n",
+@@ -4052,7 +4052,7 @@
+ 	struct v4l2_format *f)
+ {
+ 	int ret = 0;
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct v4l2_pix_format_mplane *pix_mp = &f->fmt.pix_mp;
+ 	struct v4l2_pix_format *pix = &f->fmt.pix;
+ 	struct aml_q_data *q_data = NULL;
+@@ -4264,7 +4264,7 @@
+ 				struct v4l2_frmsizeenum *fsize)
+ {
+ 	int i = 0;
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s, idx: %d, pix fmt: %x\n",
+ 		__func__, fsize->index, fsize->pixel_format);
+@@ -4440,7 +4440,7 @@
+ static int vidioc_vdec_enum_fmt_vid_cap_mplane(struct file *file,
+ 	void *priv, struct v4l2_fmtdesc *f)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s\n", __func__);
+ 
+@@ -4450,7 +4450,7 @@
+ static int vidioc_vdec_enum_fmt_vid_out_mplane(struct file *file,
+ 	void *priv, struct v4l2_fmtdesc *f)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s\n", __func__);
+ 
+@@ -4460,7 +4460,7 @@
+ static int vidioc_vdec_g_fmt(struct file *file, void *priv,
+ 	struct v4l2_format *f)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 	struct v4l2_pix_format_mplane *pix_mp = &f->fmt.pix_mp;
+ 	struct v4l2_pix_format *pix = &f->fmt.pix;
+ 	struct vb2_queue *vq;
+@@ -4565,7 +4565,7 @@
+ static int vidioc_vdec_create_bufs(struct file *file, void *priv,
+ 	struct v4l2_create_buffers *create)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file_to_v4l2_fh(file));
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT,
+ 		"%s, type: %u, count: %u\n",
+@@ -6799,7 +6799,7 @@
+ static int vidioc_vdec_g_parm(struct file *file, void *fh,
+ 	struct v4l2_streamparm *a)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file ? file_to_v4l2_fh(file) : fh);
+ 	struct vb2_queue *dst_vq;
+ 
+ 	dst_vq = v4l2_m2m_get_vq(ctx->m2m_ctx, V4L2_BUF_TYPE_VIDEO_CAPTURE);
+@@ -6847,7 +6847,7 @@
+ static int vidioc_vdec_g_pixelaspect(struct file *file, void *fh,
+ 	int buf_type, struct v4l2_fract *aspect)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file ? file_to_v4l2_fh(file) : fh);
+ 	u32 height_aspect_ratio, width_aspect_ratio;
+ 
+ 	if ((aspect == NULL) || (ctx == NULL)) {
+@@ -6923,7 +6923,7 @@
+ static int vidioc_vdec_s_parm(struct file *file, void *fh,
+ 	struct v4l2_streamparm *a)
+ {
+-	struct aml_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct aml_vcodec_ctx *ctx = fh_to_ctx(file ? file_to_v4l2_fh(file) : fh);
+ 	struct vb2_queue *dst_vq;
+ 
+ 	v4l_dbg(ctx, V4L_DEBUG_CODEC_PROT, "%s\n", __func__);

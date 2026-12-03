@@ -1,0 +1,51 @@
+Kernel 6.18: aml_buf_fbc_init chama codec_mm_memset(haddr, 0, hsize) mesmo
+quando hsize == 0. Sem guarda de tamanho zero, codec_mm_dma_flush chamava
+dma_map_single(..., size=0, DMA_FROM_DEVICE); no 6.18 isso ativa bounce
+sub-cacheline e dispara BUG_ON(!nslots) em kernel/dma/swiotlb.c:1050.
+Alem disso, codec_mm_memset ignorava offset_in_page(phys) e usava
+DMA_FROM_DEVICE apos escrita da CPU em vez de DMA_TO_DEVICE.
+--- a/common/codec_mm/codec_mm.c
++++ b/common/codec_mm/codec_mm.c
+@@ -767,14 +767,19 @@
+ void codec_mm_memset(ulong phys, u32 val, u32 size)
+ {
+ 	void *ptr = NULL;
+-	struct page *page = phys_to_page(phys);
++	struct page *page;
+ 	int i, len;
+ 
++	if (!phys || !size)
++		return;
++
++	page = phys_to_page(phys);
++
+ 	/*any data lurking in the kernel direct-mapped region is invalidated.*/
+ 	if (!PageHighMem(page)) {
+-		ptr = page_address(page);
++		ptr = page_address(page) + offset_in_page(phys);
+ 		memset(ptr, val, size);
+-		codec_mm_dma_flush(ptr, size, DMA_FROM_DEVICE);
++		codec_mm_dma_flush(ptr, size, DMA_TO_DEVICE);
+ 		return;
+ 	}
+ 
+@@ -1716,6 +1721,9 @@
+ 	dma_addr_t dma_addr;
+ 	ulong phy_addr;
+ 
++	if (!vaddr || size <= 0)
++		return;
++
+ 	if (is_vmalloc_or_module_addr(vaddr)) {
+ 		phy_addr = codec_mm_search_phy_addr(vaddr);
+ 		if (!phy_addr)
+@@ -1743,6 +1751,9 @@
+ {
+ 	struct codec_mm_mgt_s *mgt = get_mem_mgt();
+ 
++	if (!addr || !size)
++		return;
++
+ 	dma_sync_single_for_cpu(mgt->dev, addr, size, DMA_FROM_DEVICE);
+ }
+ EXPORT_SYMBOL(codec_mm_inval_cache);
