@@ -100,4 +100,25 @@ static inline struct dma_buf *dma_heap_buffer_alloc(struct dma_heap *heap, size_
 #include <linux/memblock.h>
 #define memblock_end_of_DRAM() ((phys_addr_t)totalram_pages() << PAGE_SHIFT)
 
+
+/*
+ * 7.3: strncpy() saiu do kernel. O codigo da Amlogic ainda usa; aqui vai uma
+ * copia com a semantica de sempre (copia ate n, completa com zeros).
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+static inline char *amlw_strncpy(char *dst, const char *src, __kernel_size_t n)
+{
+	char *d = dst;
+
+	while (n && *src) {
+		*d++ = *src++;
+		n--;
+	}
+	while (n--)
+		*d++ = '\0';
+	return dst;
+}
+#define strncpy(d, s, n) amlw_strncpy(d, s, n)
+#endif
+
 #endif /* AMLW_COMPAT_H */
