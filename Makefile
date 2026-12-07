@@ -9,6 +9,9 @@ KDIR ?= /lib/modules/$(shell uname -r)/build
 ARCH ?= arm64
 CROSS_COMPILE ?= aarch64-linux-gnu-
 BUILD := $(CURDIR)/build
+# UCODE=/caminho/video_ucode.bin embute o microcodigo (zstd) no firmware.ko,
+# como o firmware do Wi-Fi no ssvwrap; sem UCODE, so /lib/firmware.
+UCODE ?=
 # Opcoes do kernel real que a arvore local nao tem e que mudam a struct
 # module (Armbian meson64 tem BTF de modulos).
 KBTF := -DCONFIG_DEBUG_INFO_BTF=1 -DCONFIG_DEBUG_INFO_BTF_MODULES=1
@@ -38,7 +41,7 @@ MEDIA_INC := -I$(BUILD)/media/include -I$(BUILD)/media/common/media_utils \
 MEDIA_FLAGS := -Wno-error -Wno-unused-const-variable -Wno-frame-larger-than \
 	-Wno-missing-prototypes -Wno-missing-declarations -Wno-incompatible-pointer-types
 
-$(BUILD)/media/.stamp: $(shell find vendor/media_modules/drivers compat media patches -type f 2>/dev/null)
+$(BUILD)/media/.stamp: $(shell find vendor/media_modules/drivers compat media patches -type f 2>/dev/null) $(UCODE)
 	rm -rf $(BUILD)/media
 	mkdir -p $(BUILD)/media
 	cp -a vendor/media_modules/drivers/. $(BUILD)/media/
@@ -46,6 +49,16 @@ $(BUILD)/media/.stamp: $(shell find vendor/media_modules/drivers compat media pa
 	rm -f $(BUILD)/media/Makefile
 	set -e; for p in $$(ls patches/media-*.patch 2>/dev/null | sort); do \
 		echo "patch $$p"; patch -s -p1 -d $(BUILD)/media < $$p; done
+ifneq ($(UCODE),)
+	mkdir -p $(BUILD)/media/common/firmware/ucode
+	zstd -19 -q -f $(UCODE) -o $(BUILD)/media/common/firmware/ucode/video_ucode.bin.zst
+	echo "#define AMLW_UCODE_TAM $$(stat -c %s $(UCODE))U" > $(BUILD)/media/common/firmware/ucode/tamanho.h
+	cp compat/ucode_embed.c compat/ucode_blob.S $(BUILD)/media/common/firmware/
+	printf '%s\n' '$$(MODULE_NAME)-y += ucode_embed.o ucode_blob.o' \
+		'CFLAGS_firmware_drv.o += -Drequest_firmware=amlw_request_firmware -Drelease_firmware=amlw_release_firmware' \
+		'CFLAGS_ucode_embed.o += -I$$(src)' 'AFLAGS_ucode_blob.o += -Wa,-I$$(src)' \
+		>> $(BUILD)/media/common/firmware/Makefile
+endif
 	touch $@
 
 media: $(BUILD)/media/.stamp infra
