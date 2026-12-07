@@ -1,0 +1,17 @@
+Linux 6.15 removed vb2_ops.wait_prepare/.wait_finish (and the
+vb2_ops_wait_* helpers): videobuf2 now drops and retakes q->lock itself,
+and this driver sets src_vq->lock/dst_vq->lock.
+---
+--- a/amvdec_ports/aml_vcodec_dec.c
++++ b/amvdec_ports/aml_vcodec_dec.c
+@@ -7094,8 +7094,10 @@
+ 	.queue_setup	= vb2ops_vdec_queue_setup,
+ 	.buf_prepare	= vb2ops_vdec_buf_prepare,
+ 	.buf_queue	= vb2ops_vdec_buf_queue,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 15, 0)
+ 	.wait_prepare	= vb2_ops_wait_prepare,
+ 	.wait_finish	= vb2_ops_wait_finish,
++#endif /* 6.15+: vb2 drops and retakes q->lock itself */
+ 	.buf_init	= vb2ops_vdec_buf_init,
+ 	.buf_cleanup	= vb2ops_vdec_buf_cleanup,
+ 	.buf_finish	= vb2ops_vdec_buf_finish,
