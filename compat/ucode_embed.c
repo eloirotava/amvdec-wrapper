@@ -21,7 +21,7 @@ extern const u8 amlw_ucode_ini[], amlw_ucode_fim[];
 
 static bool embutido = true;
 module_param(embutido, bool, 0444);
-MODULE_PARM_DESC(embutido, "Usa o video_ucode.bin embutido quando o arquivo nao existe. Padrao: sim");
+MODULE_PARM_DESC(embutido, "Use the embedded video_ucode.bin when the file does not exist. Default: yes");
 
 static bool nosso(const struct firmware *fw)
 {
@@ -55,14 +55,14 @@ int amlw_request_firmware(const struct firmware **fw, const char *nome,
 	r = zstd_decompress_dctx(dctx, out, AMLW_UCODE_TAM, amlw_ucode_ini,
 				 amlw_ucode_fim - amlw_ucode_ini);
 	if (zstd_is_error(r) || r != AMLW_UCODE_TAM) {
-		pr_err("video_ucode.bin embutido: falha ao descomprimir\n");
+		pr_err("embedded video_ucode.bin: failed to decompress\n");
 		goto falha;
 	}
 	vfree(ws);
 	f->data = out;
 	f->size = AMLW_UCODE_TAM;
 	*fw = f;
-	pr_info("video_ucode.bin: copia embutida (%u bytes)\n", AMLW_UCODE_TAM);
+	pr_info("video_ucode.bin: using the embedded copy (%u bytes)\n", AMLW_UCODE_TAM);
 	return 0;
 falha:
 	vfree(ws);
