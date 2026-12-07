@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * video_ucode.bin embutido no firmware.ko (build com UCODE=/caminho), como o
+ * video_ucode.bin embedded no firmware.ko (build com UCODE=/caminho), como o
  * firmware do Wi-Fi no ssvwrap. O firmware_drv.c do fabricante (intocado) e
  * compilado com request_firmware/release_firmware apontando para ca:
  *
  *  - o arquivo em /lib/firmware sempre tem prioridade;
  *  - se nao existe e o nome e video_ucode.bin, entra a copia embutida
  *    (zstd, descomprimida com o zstd do proprio kernel);
- *  - embutido=0 desliga a reserva.
+ *  - embedded=0 desliga a reserva.
  */
 #include <linux/module.h>
 #include <linux/firmware.h>
@@ -19,9 +19,9 @@
 
 extern const u8 amlw_ucode_ini[], amlw_ucode_fim[];
 
-static bool embutido = true;
-module_param(embutido, bool, 0444);
-MODULE_PARM_DESC(embutido, "Use the embedded video_ucode.bin when the file does not exist. Default: yes");
+static bool embedded = true;
+module_param(embedded, bool, 0444);
+MODULE_PARM_DESC(embedded, "Use the embedded video_ucode.bin when the file does not exist. Default: yes");
 
 static bool nosso(const struct firmware *fw)
 {
@@ -42,7 +42,7 @@ int amlw_request_firmware(const struct firmware **fw, const char *nome,
 
 	ret = firmware_request_nowarn(fw, nome, dev);
 	b = b ? b + 1 : nome;
-	if (!ret || !embutido || strcmp(b, "video_ucode.bin"))
+	if (!ret || !embedded || strcmp(b, "video_ucode.bin"))
 		return ret;
 
 	f = kzalloc(sizeof(*f), GFP_KERNEL);
