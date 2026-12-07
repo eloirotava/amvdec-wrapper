@@ -1,0 +1,30 @@
+7.3: struct dma_fence has no 'lock' any more (extern_lock/inline_lock union);
+the lock pointer comes from AMLW_FENCE_LOCK() in compat.h.
+---
+--- a/frame_provider/decoder/utils/vdec_sync.h
++++ b/frame_provider/decoder/utils/vdec_sync.h
+@@ -68,7 +68,7 @@
+ 
+ static inline struct sync_timeline *fence_parent(struct dma_fence *fence)
+ {
+-	return container_of(fence->lock, struct sync_timeline, lock);
++	return container_of(AMLW_FENCE_LOCK(fence), struct sync_timeline, lock);
+ }
+ 
+ static inline struct sync_pt *get_sync_pt(struct dma_fence *fence)
+--- a/frame_provider/decoder/utils/vdec_sync.c
++++ b/frame_provider/decoder/utils/vdec_sync.c
+@@ -117,11 +117,11 @@
+ 
+ 	/*pr_info("[VDEC-FENCE] release fence: %lx\n", (ulong) fence);*/
+ 
+-	spin_lock_irqsave(fence->lock, flags);
++	spin_lock_irqsave(AMLW_FENCE_LOCK(fence), flags);
+ 	list_del(&pt->link);
+ 	if (!list_empty(&pt->active_list))
+ 		list_del(&pt->active_list);
+-	spin_unlock_irqrestore(fence->lock, flags);
++	spin_unlock_irqrestore(AMLW_FENCE_LOCK(fence), flags);
+ 	sync_timeline_put(parent);
+ 	dma_fence_free(fence);
+ }

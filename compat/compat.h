@@ -121,4 +121,15 @@ static inline char *amlw_strncpy(char *dst, const char *src, __kernel_size_t n)
 #define strncpy(d, s, n) amlw_strncpy(d, s, n)
 #endif
 
+
+/*
+ * 7.3: struct dma_fence trocou 'lock' por uma union extern_lock/inline_lock;
+ * o ponteiro certo vem de dma_fence_spinlock(). Usado pelo patch media-0007.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+#define AMLW_FENCE_LOCK(f) dma_fence_spinlock(f)
+#else
+#define AMLW_FENCE_LOCK(f) ((f)->lock)
+#endif
+
 #endif /* AMLW_COMPAT_H */
