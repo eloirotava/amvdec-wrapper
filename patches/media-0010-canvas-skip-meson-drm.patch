@@ -1,0 +1,45 @@
+Mainline meson-drm owns canvas entries 0-3 (OSD1, VD1) of the shared DMC
+canvas LUT; get_canvas_ex() searched from 0 and handed them to the decoder,
+which reprogrammed them under the video plane (blocks/flicker in Kodi, no
+colour in kmssink; both drivers seen writing indices 0-2 with kprobes).
+Skip 0-3 in both searches.
+---
+--- a/frame_provider/decoder/utils/vdec_canvas_utils.c
++++ b/frame_provider/decoder/utils/vdec_canvas_utils.c
+@@ -64,6 +64,16 @@
+ 	return ret;
+ }
+ 
++/*
++ * On a mainline kernel the display is meson-drm, not the vendor's vout: it
++ * takes canvas entries 0 (OSD1) and 1-3 (VD1) of the same DMC canvas LUT from
++ * its own allocator at bind. Searching from 0 here handed the same entries to
++ * the decoder, which reprogrammed them under the video plane while it was
++ * scanning out (blocks and flicker in Kodi, no colour in GStreamer's kmssink;
++ * seen with kprobes on canvas_config_ex/meson_canvas_config). Leave them out.
++ */
++#define AML_DRM_CANVAS_RESERVED 4
++
+ static int get_canvas_ex(int type, int id)
+ {
+ 	int i;
+@@ -75,6 +85,9 @@
+ 		/*0x10-0x15 has been used by rdma*/
+ 		if ((i >= 0x10) && (i <= 0x15))
+ 				continue;
++		/* 0-3: OSD1 and VD1 of the mainline meson-drm */
++		if (i < AML_DRM_CANVAS_RESERVED)
++				continue;
+ 		if ((canvas_stat[i].type == type) &&
+ 			(canvas_stat[i].id & (1 << id)) == 0) {
+ 			canvas_stat[i].canvas_used_flag++;
+@@ -93,6 +106,9 @@
+ 		/*0x10-0x15 has been used by rdma*/
+ 		if ((i >= 0x10) && (i <= 0x15))
+ 				continue;
++		/* 0-3: OSD1 and VD1 of the mainline meson-drm */
++		if (i < AML_DRM_CANVAS_RESERVED)
++				continue;
+ 		if (canvas_stat[i].type == 0) {
+ 			canvas_stat[i].type = type;
+ 			canvas_stat[i].canvas_used_flag = 1;
