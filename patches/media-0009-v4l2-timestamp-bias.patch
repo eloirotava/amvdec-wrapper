@@ -6,7 +6,7 @@ hour on QBUF and take it off on DQBUF; 0 from the driver stays 0 (no PTS).
 ---
 --- a/amvdec_ports/aml_vcodec_dec.c
 +++ b/amvdec_ports/aml_vcodec_dec.c
-@@ -3387,6 +3387,33 @@
+@@ -3387,6 +3387,37 @@
  	vdec_thread_wakeup(ctx->ada_ctx);
  }
  
@@ -32,15 +32,19 @@ hour on QBUF and take it off on DQBUF; 0 from the driver stays 0 (no PTS).
 +
 +static void aml_ts_bias_out(struct v4l2_buffer *buf)
 +{
-+	/* 0 (and anything below the bias) is the driver's own "no PTS" */
-+	if (buf->timestamp.tv_sec >= AML_TS_BIAS_SEC)
++	/*
++	 * Frames carry the biased PTS (client PTS + 1 h, so above half an hour
++	 * even for an edit list that starts before 0); a 0 from the driver is its
++	 * own "no PTS" and stays 0.
++	 */
++	if (buf->timestamp.tv_sec >= AML_TS_BIAS_SEC / 2)
 +		buf->timestamp.tv_sec -= AML_TS_BIAS_SEC;
 +}
 +
  static int vidioc_vdec_qbuf(struct file *file, void *priv,
  	struct v4l2_buffer *buf)
  {
-@@ -3403,6 +3430,9 @@
+@@ -3403,6 +3434,9 @@
  		return -EIO;
  	}
  
@@ -50,7 +54,7 @@ hour on QBUF and take it off on DQBUF; 0 from the driver stays 0 (no PTS).
  	mutex_lock(&ctx->combine_lock);
  	ret = v4l2_m2m_qbuf(file, ctx->m2m_ctx, buf);
  	mutex_unlock(&ctx->combine_lock);
-@@ -3448,6 +3478,8 @@
+@@ -3448,6 +3482,8 @@
  	}
  
  	ret = v4l2_m2m_dqbuf(file, ctx->m2m_ctx, buf);
