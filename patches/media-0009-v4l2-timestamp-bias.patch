@@ -1,0 +1,61 @@
+Stream-mode PTS server: 0 means "no PTS" and timestamps are unsigned, so the
+first frame of a file (PTS 0) or an edit list starting before 0 (negative
+PTS, tv_usec < 0 from ffmpeg) came back shifted by ~2^32 us or with no PTS;
+Kodi then held the first frame (green screen). Bias OUTPUT timestamps by one
+hour on QBUF and take it off on DQBUF; 0 from the driver stays 0 (no PTS).
+---
+--- a/amvdec_ports/aml_vcodec_dec.c
++++ b/amvdec_ports/aml_vcodec_dec.c
+@@ -3387,6 +3387,33 @@
+ 	vdec_thread_wakeup(ctx->ada_ctx);
+ }
+ 
++/*
++ * The stream-mode PTS server keeps timestamps unsigned and reads a PTS of 0
++ * as "no PTS" (a continuation piece). V4L2 clients send what the container
++ * has: 0 for the first frame of most files, and negative values when an edit
++ * list starts the stream before 0 (ffmpeg passes tv_usec < 0 then). Those
++ * frames came back shifted by ~2^32 us or without a PTS, and players held the
++ * first frame (green screen in Kodi). Bias the OUTPUT timestamps by one hour
++ * on the way in and take it off on the way out.
++ */
++#define AML_TS_BIAS_SEC 3600
++
++static void aml_ts_bias_in(struct v4l2_buffer *buf)
++{
++	while (buf->timestamp.tv_usec < 0) {
++		buf->timestamp.tv_usec += 1000000;
++		buf->timestamp.tv_sec--;
++	}
++	buf->timestamp.tv_sec += AML_TS_BIAS_SEC;
++}
++
++static void aml_ts_bias_out(struct v4l2_buffer *buf)
++{
++	/* 0 (and anything below the bias) is the driver's own "no PTS" */
++	if (buf->timestamp.tv_sec >= AML_TS_BIAS_SEC)
++		buf->timestamp.tv_sec -= AML_TS_BIAS_SEC;
++}
++
+ static int vidioc_vdec_qbuf(struct file *file, void *priv,
+ 	struct v4l2_buffer *buf)
+ {
+@@ -3403,6 +3430,9 @@
+ 		return -EIO;
+ 	}
+ 
++	if (V4L2_TYPE_IS_OUTPUT(buf->type))
++		aml_ts_bias_in(buf);
++
+ 	mutex_lock(&ctx->combine_lock);
+ 	ret = v4l2_m2m_qbuf(file, ctx->m2m_ctx, buf);
+ 	mutex_unlock(&ctx->combine_lock);
+@@ -3448,6 +3478,8 @@
+ 	}
+ 
+ 	ret = v4l2_m2m_dqbuf(file, ctx->m2m_ctx, buf);
++	if (!ret)
++		aml_ts_bias_out(buf);
+ 
+ 	if (V4L2_TYPE_IS_OUTPUT(buf->type)) {
+ 		if (V4L2_TYPE_IS_MULTIPLANAR(buf->type)) {
