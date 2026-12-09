@@ -1,0 +1,34 @@
+After EOS the context stays in AML_STATE_FLUSHED. Kodi (ffmpeg v4l2m2m)
+flushes after EOF (DEC_CMD_START) and drains again (DEC_CMD_STOP) with no
+new input; the decoder never produced another LAST buffer and the player
+hung on the last frame. In that state answer STOP with the vb2 end mark
+(last_buffer_dequeued: DQBUF returns -EPIPE).
+---
+--- a/amvdec_ports/aml_vcodec_dec.c
++++ b/amvdec_ports/aml_vcodec_dec.c
+@@ -2228,6 +2228,25 @@
+ 			}
+ 		}
+ 
++		/*
++		 * Already drained (the last frame went out) and no new input since:
++		 * the state only leaves FLUSHED through a new instance. A client that
++		 * flushes after EOS (V4L2_DEC_CMD_START) and asks to drain again --
++		 * ffmpeg's v4l2m2m under Kodi does -- waited forever here for a LAST
++		 * buffer the decoder never produced again. Report the end at once,
++		 * the vb2 way: the next DQBUF on CAPTURE returns -EPIPE.
++		 */
++		if (ctx->state == AML_STATE_FLUSHED) {
++			dst_vq = v4l2_m2m_get_vq(ctx->m2m_ctx,
++				multiplanar ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE :
++				V4L2_BUF_TYPE_VIDEO_CAPTURE);
++			dst_vq->last_buffer_dequeued = true;
++			wake_up_all(&dst_vq->done_wq);
++			v4l_dbg(ctx, V4L_DEBUG_CODEC_BUFMGR,
++				"%s, cmd stop after EOS: last buffer already out.\n", __func__);
++			return 0;
++		}
++
+ 		/* flush pipeline */
+ 		v4l2_m2m_buf_queue(ctx->m2m_ctx, &ctx->empty_flush_buf->vb);
+ 		v4l2_m2m_try_schedule(ctx->m2m_ctx);//pay attention
